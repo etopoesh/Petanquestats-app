@@ -24,14 +24,16 @@ jobs:
           distribution: 'zulu'
           java-version: '21'
 
+      # The ubuntu runner ships the Android SDK, but Capacitor 9 needs API 37.
+      # The old android-actions/setup-android@v3 step failed on the removed "tools" package.
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-37" "build-tools;37.0.0"
 
       - name: Install dependencies
-        run: |
-          npm install
-          npm install -D @tailwindcss/postcss
-          npm install @capacitor/filesystem @capacitor/share
+        run: npm install
 
       - name: Build Web Assets
         run: npm run build
