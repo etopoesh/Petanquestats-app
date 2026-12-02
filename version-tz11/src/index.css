@@ -1,7 +1,0 @@
-@import "tailwindcss";
-@source "../App.jsx";
-@source "../components/**/*.{js,jsx}";
-@source "../screens/**/*.{js,jsx}";
-@source "../utils/**/*.{js,jsx}";
-@source "../services/**/*.{js,jsx}";
-@source "../i18n/**/*.{js,jsx}";
