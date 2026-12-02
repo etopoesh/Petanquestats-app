@@ -1,3 +1,4 @@
+import React from "react";
 import { GOOD, BAD, YELLOW, CARD, BORDER } from "../constants";
 import { startScoreFor, zoneFor } from "../utils/stats";
 import { useLang } from "../i18n/LangContext";

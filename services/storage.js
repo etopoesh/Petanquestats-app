@@ -2,7 +2,7 @@
 // Когда появится сервер друга: меняется ТОЛЬКО этот файл (localStorage.* на fetch(...)),
 // весь остальной код приложения обращается сюда, а не к localStorage напрямую.
 
-import { CUR_KEY, HIST_KEY, TRAIN_HIST_KEY, TRAIN_CUR_KEY, EXERCISES_KEY } from "../constants";
+import { CUR_KEY, HIST_KEY, TRAIN_HIST_KEY, TRAIN_CUR_KEY, EXERCISES_KEY, LAST_BACKUP_KEY } from "../constants";
 import { normalizeTrainingRecord } from "../utils/trainingStats";
 
 export function loadCurrentMatch() {
@@ -113,6 +113,26 @@ export function saveExercises(exercises) {
     return true;
   } catch (e) {
     console.error("saveExercises failed", e);
+    return false;
+  }
+}
+
+export function loadLastBackupAt() {
+  try {
+    return localStorage.getItem(LAST_BACKUP_KEY) || null;
+  } catch (e) {
+    console.error("loadLastBackupAt failed", e);
+    return null;
+  }
+}
+
+export function saveLastBackupAt(value) {
+  try {
+    if (value) localStorage.setItem(LAST_BACKUP_KEY, value);
+    else localStorage.removeItem(LAST_BACKUP_KEY);
+    return true;
+  } catch (e) {
+    console.error("saveLastBackupAt failed", e);
     return false;
   }
 }

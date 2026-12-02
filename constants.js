@@ -27,6 +27,14 @@ export const HIST_KEY = "petanque_history_v2";
 export const TRAIN_HIST_KEY = "petanque_training_history_v2";
 export const TRAIN_CUR_KEY = "petanque_training_current_v1";
 export const EXERCISES_KEY = "petanque_exercises_v1";
+export const LAST_BACKUP_KEY = "petanque_last_backup_at";
+
+// Типы упражнений (§13.4). Тип обязателен только при сохранении в библиотеку.
+export const EXERCISE_TYPES = [
+  { key: "tir", labelKey: "train_type_tir" },
+  { key: "point", labelKey: "train_type_point" },
+  { key: "tactic", labelKey: "train_type_tactic" },
+];
 
 // Этапы партии для отображения статистики (§12.3). Метры в данных не меняются.
 // Границы: [0,7) начало, [7,10) середина, [10,+∞) завершение.

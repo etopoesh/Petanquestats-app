@@ -1,3 +1,4 @@
+import React from "react";
 import { ChevronLeft } from "lucide-react";
 import { FORMATS, PAPER, INK, PINE, BRONZE, BORDER } from "../constants";
 import { withFormat } from "../utils/match";
@@ -8,7 +9,7 @@ import HistoryPanel from "../components/HistoryPanel";
 
 import BackButton from "../components/ui/BackButton";
 
-export default function SetupScreen({ draft, setDraft, history, tab, setTab, startMatch, shareRecord, deleteHistoryRecord, importMatchRecord, onBack }) {
+export default function SetupScreen({ draft, setDraft, history, tab, setTab, startMatch, shareRecord, deleteHistoryRecord, onBack }) {
   const { t } = useLang();
 
   if (tab === "history") {
@@ -20,7 +21,7 @@ export default function SetupScreen({ draft, setDraft, history, tab, setTab, sta
               <ChevronLeft size={14} /> {t("back")}
             </button>
           </div>
-          <HistoryPanel history={history} onShare={shareRecord} onDelete={deleteHistoryRecord} onImportMatch={importMatchRecord} />
+          <HistoryPanel history={history} onShare={shareRecord} onDelete={deleteHistoryRecord} />
         </div>
         <Footer />
       </div>

@@ -1,6 +1,8 @@
+import React from "react";
 import { Share2, FileDown, Trash2, ChevronDown, ChevronUp } from "lucide-react";
-import { BORDER, BAD } from "../constants";
+import { BORDER, BAD, CARD, EXERCISE_TYPES } from "../constants";
 import { useLang } from "../i18n/LangContext";
+import { athleteCountKey } from "../i18n/dictionary";
 import ThrowStrip from "./ui/ThrowStrip";
 import StatCell from "./StatCell";
 import { calcTrainingPlayerStats, calcTrainingTotals } from "../utils/trainingStats";
@@ -23,14 +25,34 @@ export default function TrainingHistoryCard({ record, onShare, onDelete, onExpor
   const { t, lang } = useLang();
   const isExpanded = expanded === record.id;
   const actions = record.actions || [];
-  const total = actions.length;
   const scale = record.scale || "binary";
   const players = record.players || [];
   const totals = calcTrainingTotals(actions, scale, lang);
+  const typeCfg = EXERCISE_TYPES.find((x) => x.key === record.type);
 
   const summary = scale === "binary"
     ? `${t("train_hit")} ${totals.hits}/${totals.total} · ${totals.hitRate}`
-    : `${t("train_sum")} ${totals.sum}/${totals.total * 5} · ${t("train_avg").toLowerCase()} ${totals.avgText}`;
+    : `${t("train_sum")} ${totals.sum}/${totals.maxSum} · ${t("train_avg").toLowerCase()} ${totals.avgText}`;
+
+  const statCells = (s) => (scale === "binary"
+    ? [
+        { key: "hit", label: t("train_hit"), value: `${s.hits}/${s.total}`, pctVal: s.hitRate },
+        { key: "ratio", label: t("train_ratio"), value: s.ratio },
+        { key: "streakHit", label: t("train_streak_hit"), value: `${s.streakHit}` },
+        { key: "streakMiss", label: t("train_streak_miss"), value: `${s.streakMiss}` },
+      ]
+    : [
+        { key: "success", label: t("train_scale_success"), value: `${s.successes}/${s.total}`, pctVal: s.hitRate },
+        { key: "ratio", label: t("train_ratio"), value: s.ratio },
+        { key: "streakSuccess", label: t("train_streak_success"), value: `${s.streakHit}` },
+        { key: "streakFail", label: t("train_streak_fail"), value: `${s.streakMiss}` },
+        { key: "sum", label: t("train_sum"), value: `${s.sum}/${s.maxSum}` },
+        { key: "avg", label: t("train_avg"), value: s.avgText },
+      ]);
+
+  const renderCells = (s) => statCells(s).map((cell) => (
+    <StatCell key={cell.key} label={cell.label} value={cell.value} pctVal={cell.pctVal} />
+  ));
 
   return (
     <div className="rounded-lg border-2 p-3 bg-white" style={{ borderColor: BORDER }}>
@@ -39,10 +61,15 @@ export default function TrainingHistoryCard({ record, onShare, onDelete, onExpor
           <div className="text-[10px] uppercase opacity-60 flex items-center gap-1 flex-wrap">
             <span>{fmtDate(record.date)}</span>
             {record.durationSec != null && <span>· {fmtDur(record.durationSec)}</span>}
-            <span>· {players.length} {t("train_athlete").toLowerCase()}</span>
+            <span>· {t(athleteCountKey(lang, players.length), { n: players.length })}</span>
+            {typeCfg && (
+              <span className="px-1.5 py-0.5 rounded font-bold tracking-wide" style={{ backgroundColor: CARD }}>
+                {t(typeCfg.labelKey)}
+              </span>
+            )}
           </div>
           <div className="text-sm font-bold mb-0.5">{record.title || record.description || "—"}</div>
-          <div className="text-xs opacity-70">{summary}</div>
+          {!isExpanded && <div className="text-xs opacity-70">{summary}</div>}
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           {onShare && (
@@ -74,39 +101,23 @@ export default function TrainingHistoryCard({ record, onShare, onDelete, onExpor
             const s = calcTrainingPlayerStats(actions, p.id, scale, lang);
             return (
               <div key={p.id || i} className="rounded-lg border p-2" style={{ borderColor: BORDER }}>
-                <div className="text-xs font-bold mb-1">{p.name || t("train_default_athlete", { n: i + 1 })}</div>
-                <div className="text-xs opacity-70 mb-2">
-                  {scale === "binary"
-                    ? `${t("train_hit")} ${s.hits}/${s.total} · ${s.hitRate}`
-                    : `${t("train_sum")} ${s.sum}/${s.total * 5} · ${t("train_avg").toLowerCase()} ${s.avgText}`}
+                <div className="text-xs font-bold mb-2">{p.name || t("train_default_athlete", { n: i + 1 })}</div>
+                <div className="grid grid-cols-2 gap-2 mb-2">
+                  {renderCells(s)}
                 </div>
-                {scale === "binary" && (
-                  <div className="grid grid-cols-2 gap-2 mb-2">
-                    <StatCell label={t("train_ratio")} value={s.ratio} />
-                    <StatCell label={t("train_streak_hit")} value={`${s.streakHit}`} />
-                    <StatCell label={t("train_streak_miss")} value={`${s.streakMiss}`} />
-                    <StatCell label={t("train_hit")} value={`${s.hits}/${s.total}`} pctVal={s.hitRate} />
-                  </div>
-                )}
                 <div className="text-[10px] uppercase tracking-wide opacity-60 mb-1">{t("train_sequence")}</div>
                 <ThrowStrip actions={pActions} scale={scale} />
               </div>
             );
           })}
-          <div className="rounded-lg border p-2" style={{ borderColor: BORDER }}>
-            <div className="text-xs font-bold mb-1">{t("total")}</div>
-            <div className="text-xs opacity-70 mb-2">{summary}</div>
-            {scale === "binary" && (
-              <div className="grid grid-cols-2 gap-2 mb-2">
-                <StatCell label={t("train_ratio")} value={totals.ratio} />
-                <StatCell label={t("train_streak_hit")} value={`${totals.streakHit}`} />
-                <StatCell label={t("train_streak_miss")} value={`${totals.streakMiss}`} />
-                <StatCell label={t("train_hit")} value={`${totals.hits}/${totals.total}`} pctVal={totals.hitRate} />
+          {players.length >= 2 && (
+            <div className="rounded-lg border p-2" style={{ borderColor: BORDER }}>
+              <div className="text-xs font-bold mb-2">{t("total")}</div>
+              <div className="grid grid-cols-2 gap-2">
+                {renderCells(totals)}
               </div>
-            )}
-            <div className="text-[10px] uppercase tracking-wide opacity-60 mb-1">{t("train_sequence")}</div>
-            <ThrowStrip actions={actions} scale={scale} />
-          </div>
+            </div>
+          )}
         </div>
       )}
     </div>

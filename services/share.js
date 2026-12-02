@@ -2,7 +2,7 @@
 // Это не React-компонент, поэтому язык берём напрямую из localStorage (тот же
 // ключ, что использует LangContext), а не через хук.
 
-import { FORMATS } from "../constants";
+import { EXERCISE_TYPES, FORMATS } from "../constants";
 import { pct, calcPlayerStats, sumStats } from "../utils/stats";
 import { translate, LANG_KEY, DEFAULT_LANG } from "../i18n/dictionary";
 import { calcTrainingPlayerStats, calcTrainingTotals } from "../utils/trainingStats";
@@ -82,38 +82,43 @@ export async function shareRecord(record) {
   }
 }
 
+function trainingStatLine(name, s, scale, t) {
+  if (scale === "binary") {
+    return `${name}: ${t("train_hit").toLowerCase()} ${s.hits} ${t("train_of")} ${s.total} · ${t("train_streak_hit")} ${s.streakHit} · ${t("train_streak_miss")} ${s.streakMiss}`;
+  }
+  return `${name}: ${t("train_sum").toLowerCase()} ${s.sum} ${t("train_of")} ${s.maxSum} · ${t("train_avg").toLowerCase()} ${s.avgText} · ${t("train_scale_success").toLowerCase()} ${s.successes} ${t("train_of")} ${s.total} · ${t("train_streak_success")} ${s.streakHit} · ${t("train_streak_fail")} ${s.streakMiss}`;
+}
+
 export function buildTrainingShareText(record) {
   const lang = currentLang();
   const t = (key, vars) => translate(lang, key, vars);
   const scale = record.scale || "binary";
   const actions = record.actions || [];
   const totals = calcTrainingTotals(actions, scale, lang);
+  const players = record.players || [];
+  const typeCfg = EXERCISE_TYPES.find((x) => x.key === record.type);
   const started = record.startedAt ? new Date(record.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
   const finished = record.finishedAt ? new Date(record.finishedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
-  const dur = record.durationSec != null ? ` · ${Math.floor(record.durationSec / 60)}:${String(record.durationSec % 60).padStart(2, "0")}` : "";
 
-  const playerLines = (record.players || [])
-    .map((p, i) => {
-      const s = calcTrainingPlayerStats(actions, p.id, scale, lang);
-      const name = p.name || t("train_default_athlete", { n: i + 1 });
-      if (scale === "binary") {
-        return `  ${name} — ${t("train_hit")} ${s.hits}/${s.total} (${s.hitRate}) · ${t("train_ratio")} ${s.ratio} · ${t("train_streak_hit")} ${s.streakHit} · ${t("train_streak_miss")} ${s.streakMiss}`;
-      }
-      return `  ${name} — ${t("train_sum")} ${s.sum}/${s.total * 5} · ${t("train_avg")} ${s.avgText}`;
-    })
+  let text = `${t("train")}: ${record.title || "—"}`;
+  if (typeCfg) text += ` · ${t(typeCfg.labelKey)}`;
+  const date = fmtDate(record.date);
+  if (date) text += ` · ${date}`;
+  if (started) text += ` · ${started}–${finished}`;
+  if (record.durationSec != null) text += ` · ${fmtDuration(record.durationSec)}`;
+  text += "\n";
+
+  const playerLines = players
+    .map((p, i) => trainingStatLine(p.name || t("train_default_athlete", { n: i + 1 }), calcTrainingPlayerStats(actions, p.id, scale, lang), scale, t))
     .join("\n");
-
-  let text = `${record.title || record.description || t("train_desc_title")} · ${fmtDate(record.date)}\n`;
-  if (started) text += `${t("train_timer")}: ${started} – ${finished}${dur}\n`;
-  text += `${scale === "binary" ? t("scale_binary") : t("scale_five")}\n`;
-  text += `${t("hist_total_throws")}: ${actions.length}\n`;
-  if (scale === "binary") {
-    text += `${t("total")}: ${t("train_hit")} ${totals.hits}/${totals.total} (${totals.hitRate}) · ${t("train_ratio")} ${totals.ratio}\n`;
-  } else {
-    text += `${t("total")}: ${t("train_sum")} ${totals.sum}/${totals.total * 5} · ${t("train_avg")} ${totals.avgText}\n`;
-  }
   if (playerLines) text += playerLines + "\n";
+  if (players.length >= 2) text += `${t("total")}: ${trainingStatLine("", totals, scale, t).replace(/^: /, "")}\n`;
   return text.trim();
+}
+
+function fmtDuration(s) {
+  if (s == null || Number.isNaN(s)) return "";
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
 function fmtDate(d) {

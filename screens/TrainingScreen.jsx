@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Plus, ClipboardList, BarChart3, History, X } from "lucide-react";
-import { BAD, BORDER, CARD, GOOD, INK, PINE, PINE_DARK, SCALE_COLORS } from "../constants";
+import { BAD, BORDER, CARD, EXERCISE_TYPES, GOOD, INK, PINE, PINE_DARK, SCALE_COLORS } from "../constants";
 import { useLang } from "../i18n/LangContext";
 import LabeledInput from "../components/LabeledInput";
 import StatCell from "../components/StatCell";
@@ -52,7 +52,11 @@ export default function TrainingScreen({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [exerciseId, setExerciseId] = useState(null);
+  const [exerciseType, setExerciseType] = useState("");
   const [exercises, setExercises] = useState([]);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [exerciseSearch, setExerciseSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState("all");
   const [players, setPlayers] = useState([{ id: nextId(), name: "" }]);
   const [actions, setActions] = useState([]);
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -80,6 +84,7 @@ export default function TrainingScreen({
       setTitle(cur.title ?? cur.description ?? "");
       setDescription(cur.description ?? "");
       setExerciseId(cur.exerciseId ?? null);
+      setExerciseType(cur.type ?? "");
       if (Array.isArray(cur.players) && cur.players.length) setPlayers(cur.players);
       if (Array.isArray(cur.actions)) setActions(cur.actions);
       if (typeof cur.secondsLeft === "number") setSecondsLeft(cur.secondsLeft);
@@ -99,12 +104,12 @@ export default function TrainingScreen({
     if (!didLoadRef.current) return;
     const tmr = setTimeout(() => {
       saveTrainingCurrent({
-        title, description, exerciseId, players, actions, secondsLeft, startedAt,
+        title, description, exerciseId, type: exerciseType, players, actions, secondsLeft, startedAt,
         currentIdx, scoring, phase, tab, running, distance,
       });
     }, 150);
     return () => clearTimeout(tmr);
-  }, [title, description, exerciseId, players, actions, secondsLeft, startedAt, currentIdx, scoring, phase, tab, running, distance]);
+  }, [title, description, exerciseId, exerciseType, players, actions, secondsLeft, startedAt, currentIdx, scoring, phase, tab, running, distance]);
 
   useEffect(() => {
     if (phase !== "train" || !running) return;
@@ -161,6 +166,7 @@ export default function TrainingScreen({
       title: title.trim(),
       description: description.trim(),
       exerciseId: exerciseId ?? null,
+      type: exerciseType || null,
       scale: scoring,
       players: players.map((p, i) => ({ id: p.id, name: athleteName(p, i) })),
       actions: actions.map((a) => ({ id: a.id, playerId: a.playerId, player: a.player, value: a.value, distance: a.distance || "", ts: a.ts })),
@@ -194,35 +200,52 @@ export default function TrainingScreen({
   };
 
   const selectExercise = (ex) => {
+    const now = new Date().toISOString();
+    persistExercises(exercises.map((e) => e.id === ex.id ? { ...e, lastUsedAt: now } : e));
     setExerciseId(ex.id);
     setTitle(ex.name || "");
     setDescription(ex.description || "");
+    setExerciseType(ex.type || "");
     setScoring(ex.scale || "binary");
+    setLibraryOpen(false);
+  };
+
+  const clearExercise = () => {
+    setExerciseId(null);
+    setTitle("");
+    setDescription("");
+    setExerciseType("");
+  };
+
+  const typeLabel = (type) => {
+    const cfg = EXERCISE_TYPES.find((x) => x.key === type);
+    return cfg ? t(cfg.labelKey) : t("train_type_none");
   };
 
   const persistExercises = (next) => { setExercises(next); saveExercises(next); };
 
   const saveExerciseNew = (replaceId = null) => {
+    if (!title.trim() || !exerciseType) return;
     const now = new Date().toISOString();
     if (replaceId) {
-      const next = exercises.map((ex) => ex.id === replaceId ? { ...ex, name: title.trim(), description: description.trim(), scale: scoring, updatedAt: now } : ex);
+      const next = exercises.map((ex) => ex.id === replaceId ? { ...ex, name: title.trim(), description: description.trim(), scale: scoring, type: exerciseType, updatedAt: now } : ex);
       persistExercises(next);
       setExerciseId(replaceId);
       setConfirmReplaceExercise(false);
       return;
     }
-    const ex = { id: nextId(), name: title.trim(), description: description.trim(), scale: scoring, createdAt: now, updatedAt: now };
+    const ex = { id: nextId(), name: title.trim(), description: description.trim(), scale: scoring, type: exerciseType, createdAt: now, updatedAt: now };
     persistExercises([ex, ...exercises]);
     setExerciseId(ex.id);
   };
 
   const upsertExercise = () => {
-    if (!title.trim()) return;
+    if (!title.trim() || !exerciseType) return;
     const existingByName = exercises.find((e) => e.name.trim().toLowerCase() === title.trim().toLowerCase() && e.id !== exerciseId);
     if (existingByName) { setConfirmReplaceExercise(existingByName.id); return; }
     if (exerciseId) {
       const now = new Date().toISOString();
-      const next = exercises.map((ex) => ex.id === exerciseId ? { ...ex, name: title.trim(), description: description.trim(), scale: scoring, updatedAt: now } : ex);
+      const next = exercises.map((ex) => ex.id === exerciseId ? { ...ex, name: title.trim(), description: description.trim(), scale: scoring, type: exerciseType, updatedAt: now } : ex);
       persistExercises(next);
     } else {
       saveExerciseNew(null);
@@ -236,7 +259,11 @@ export default function TrainingScreen({
   };
 
   const selectedExercise = exercises.find((e) => e.id === exerciseId);
-  const exerciseChanged = selectedExercise && (selectedExercise.name !== title.trim() || (selectedExercise.description || "") !== description.trim() || selectedExercise.scale !== scoring);
+  const exerciseChanged = selectedExercise && (selectedExercise.name !== title.trim() || (selectedExercise.description || "") !== description.trim() || selectedExercise.scale !== scoring || (selectedExercise.type || "") !== exerciseType);
+  const exerciseQuery = exerciseSearch.trim().toLowerCase();
+  const filteredExercises = [...exercises]
+    .sort((a, b) => String(b.lastUsedAt || b.updatedAt || "").localeCompare(String(a.lastUsedAt || a.updatedAt || "")))
+    .filter((ex) => (typeFilter === "all" || ex.type === typeFilter) && (!exerciseQuery || String(ex.name || "").toLowerCase().includes(exerciseQuery)));
 
   // ---------- describe/setup ----------
   if (phase === "describe") {
@@ -252,25 +279,90 @@ export default function TrainingScreen({
         </div>
         <h1 className="text-2xl font-black mb-6" style={{ letterSpacing: "-0.02em" }}>{t("train_desc_title")}</h1>
 
-        {exercises.length > 0 && (
-          <div className="mb-5">
-            <SectionLabel>{t("train_exercises")}</SectionLabel>
-            <div className="space-y-2">
-              {exercises.map((ex) => {
-                const active = ex.id === exerciseId;
-                return (
+        <div className="mb-5 rounded-lg border-2 bg-white" style={{ borderColor: BORDER }}>
+          <button
+            type="button"
+            onClick={() => setLibraryOpen((v) => !v)}
+            className="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left"
+            aria-expanded={libraryOpen}
+          >
+            <span className="text-xs font-bold uppercase tracking-wide opacity-70">
+              {t("train_exercises_count", { n: exercises.length })}
+            </span>
+            {libraryOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          </button>
+          {libraryOpen && (
+            <div className="px-3 pb-3 pt-2 border-t" style={{ borderColor: BORDER }}>
+              <input
+                value={exerciseSearch}
+                onChange={(e) => setExerciseSearch(e.target.value)}
+                placeholder={t("train_search_exercise")}
+                aria-label={t("train_search_exercise")}
+                className="w-full px-3 py-2 rounded-md border-2 bg-white text-sm"
+                style={{ borderColor: BORDER }}
+              />
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                <button
+                  type="button"
+                  onClick={() => setTypeFilter("all")}
+                  className="px-2 py-1 rounded-full text-[11px] font-bold border-2"
+                  style={{ borderColor: typeFilter === "all" ? PINE : BORDER, backgroundColor: typeFilter === "all" ? PINE : "white", color: typeFilter === "all" ? "white" : INK }}
+                >
+                  {t("train_type_all")}
+                </button>
+                {EXERCISE_TYPES.map((type) => (
                   <button
-                    key={ex.id}
-                    onClick={() => selectExercise(ex)}
-                    className="w-full text-left px-3 py-2 rounded-md border-2"
-                    style={{ borderColor: active ? PINE_DARK : BORDER, backgroundColor: active ? "#dfe6df" : "white", color: INK }}
+                    key={type.key}
+                    type="button"
+                    onClick={() => setTypeFilter(type.key)}
+                    className="px-2 py-1 rounded-full text-[11px] font-bold border-2"
+                    style={{ borderColor: typeFilter === type.key ? PINE : BORDER, backgroundColor: typeFilter === type.key ? PINE : "white", color: typeFilter === type.key ? "white" : INK }}
                   >
-                    <div className="text-sm font-bold truncate">{ex.name}</div>
-                    {ex.description ? <div className="text-xs opacity-60 truncate">{ex.description}</div> : null}
+                    {t(type.labelKey)}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+              <div className="space-y-2 mt-2 max-h-60 overflow-y-auto">
+                {filteredExercises.length === 0 ? (
+                  <div className="text-xs italic opacity-50 px-1 py-2">{t("train_no_results")}</div>
+                ) : (
+                  filteredExercises.map((ex) => {
+                    const active = ex.id === exerciseId;
+                    return (
+                      <button
+                        key={ex.id}
+                        type="button"
+                        onClick={() => selectExercise(ex)}
+                        className="w-full text-left px-3 py-2 rounded-md border-2"
+                        style={{ borderColor: active ? PINE_DARK : BORDER, backgroundColor: active ? "#dfe6df" : "white", color: INK }}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-sm font-bold truncate">{ex.name}</div>
+                          <span className="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide" style={{ backgroundColor: CARD }}>
+                            {typeLabel(ex.type)}
+                          </span>
+                        </div>
+                        {ex.description ? <div className="text-xs opacity-60 truncate">{ex.description}</div> : null}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
             </div>
+          )}
+        </div>
+
+        {exerciseId && (
+          <div className="mb-5 flex flex-wrap items-center gap-2 rounded-lg border-2 px-3 py-2 bg-white" style={{ borderColor: PINE }}>
+            <div className="flex-1 text-xs font-semibold">
+              {t("train_selected", { name: title || selectedExercise?.name || "", type: typeLabel(exerciseType) })}
+            </div>
+            <button type="button" onClick={() => setLibraryOpen(true)} className="px-2 py-1 rounded border-2 text-[11px] font-bold" style={{ borderColor: PINE, color: PINE }}>
+              {t("train_change")}
+            </button>
+            <button type="button" onClick={clearExercise} className="px-2 py-1 rounded border-2 text-[11px] font-bold" style={{ borderColor: BORDER, color: INK }}>
+              {t("train_clear")}
+            </button>
           </div>
         )}
 
@@ -286,8 +378,18 @@ export default function TrainingScreen({
               style={{ borderColor: BORDER }}
             />
           </div>
+          <div className="mt-3">
+            <SectionLabel>{t("train_type_label")}</SectionLabel>
+            <div className="grid grid-cols-3 gap-2">
+              {EXERCISE_TYPES.map((type) => (
+                <ChoiceButton key={type.key} selected={exerciseType === type.key} onClick={() => setExerciseType(type.key)}>
+                  {t(type.labelKey)}
+                </ChoiceButton>
+              ))}
+            </div>
+          </div>
           <div className="flex flex-wrap gap-2 mt-3">
-            <button onClick={upsertExercise} disabled={!title.trim()} className="px-3 py-2 rounded-md text-xs font-bold border-2" style={{ borderColor: BORDER, color: INK, opacity: title.trim() ? 1 : 0.5 }}>
+            <button onClick={upsertExercise} disabled={!title.trim() || !exerciseType} className="px-3 py-2 rounded-md text-xs font-bold border-2" style={{ borderColor: BORDER, color: INK, opacity: title.trim() && exerciseType ? 1 : 0.5 }}>
               {exerciseId && exerciseChanged ? t("train_update_exercise") : t("train_save_exercise")}
             </button>
             {exerciseId && exerciseChanged && (
@@ -335,6 +437,7 @@ export default function TrainingScreen({
             <ChoiceButton selected={scoring === "binary"} onClick={() => setScoring("binary")}>{t("scale_binary")}</ChoiceButton>
             <ChoiceButton selected={scoring === "five"} onClick={() => setScoring("five")}>{t("scale_five")}</ChoiceButton>
           </div>
+          {scoring === "five" && <div className="text-[11px] opacity-60 mt-1.5">{t("train_scale_hint")}</div>}
         </div>
 
         <button onClick={startExercise} disabled={!title.trim()} className="w-full py-3 rounded-md font-bold text-white text-sm" style={{ backgroundColor: title.trim() ? PINE : "#c9c2b0" }}>
@@ -364,6 +467,24 @@ export default function TrainingScreen({
   // ---------- train live ----------
   const total = actions.length;
   const totals = calcTrainingTotals(actions, scoring, lang);
+  const statCells = (s) => (scoring === "binary"
+    ? [
+        { key: "hit", label: t("train_hit"), value: `${s.hits}/${s.total}`, pctVal: s.hitRate },
+        { key: "ratio", label: t("train_ratio"), value: s.ratio },
+        { key: "streakHit", label: t("train_streak_hit"), value: `${s.streakHit}` },
+        { key: "streakMiss", label: t("train_streak_miss"), value: `${s.streakMiss}` },
+      ]
+    : [
+        { key: "success", label: t("train_scale_success"), value: `${s.successes}/${s.total}`, pctVal: s.hitRate },
+        { key: "ratio", label: t("train_ratio"), value: s.ratio },
+        { key: "streakSuccess", label: t("train_streak_success"), value: `${s.streakHit}` },
+        { key: "streakFail", label: t("train_streak_fail"), value: `${s.streakMiss}` },
+        { key: "sum", label: t("train_sum"), value: `${s.sum}/${s.maxSum}` },
+        { key: "avg", label: t("train_avg"), value: s.avgText },
+      ]);
+  const renderCells = (s) => statCells(s).map((cell) => (
+    <StatCell key={cell.key} label={cell.label} value={cell.value} pctVal={cell.pctVal} />
+  ));
 
   if (tab === "stats") {
     return (
@@ -386,33 +507,8 @@ export default function TrainingScreen({
                 {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
               </button>
               <div className="grid grid-cols-2 gap-2 mb-2">
-                {scoring === "binary" ? (
-                  <>
-                    <StatCell label={t("train_hit")} value={`${s.hits}/${s.total}`} pctVal={s.hitRate} />
-                    <StatCell label={t("train_ratio")} value={s.ratio} />
-                    <StatCell label={t("train_streak_hit")} value={`${s.streakHit}`} />
-                    <StatCell label={t("train_streak_miss")} value={`${s.streakMiss}`} />
-                  </>
-                ) : (
-                  <>
-                    <StatCell label={t("train_sum")} value={`${s.sum}/${s.total * 5}`} />
-                    <StatCell label={t("train_avg")} value={s.avgText} />
-                  </>
-                )}
+                {renderCells(s)}
               </div>
-              {scoring === "five" && (
-                <div className="mb-2">
-                  <div className="text-[10px] uppercase opacity-60 mb-1">{t("train_distribution")}</div>
-                  <div className="flex gap-1 flex-wrap">
-                    {s.distribution.map((cnt, v) => (
-                      <div key={v} className="flex items-center gap-1 text-[10px] font-bold" style={{ opacity: cnt ? 1 : 0.35 }}>
-                        <span className="w-4 h-4 rounded-sm inline-flex items-center justify-center text-white" style={{ backgroundColor: SCALE_COLORS[v] }}>{v}</span>
-                        <span>×{cnt}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
               {expanded && (
                 <div>
                   <div className="text-[10px] uppercase tracking-wide opacity-60 mb-1">{t("train_sequence")}</div>
@@ -423,46 +519,14 @@ export default function TrainingScreen({
           );
         })}
 
-        <div className="mt-3 rounded-lg border-2 p-3 bg-white" style={{ borderColor: PINE }}>
-          <button className="w-full flex items-center justify-between mb-2" onClick={() => setExpandedStats((m) => ({ ...m, __total: !m.__total }))}>
-            <span className="text-xs font-bold uppercase opacity-60">{t("total")}</span>
-            {expandedStats.__total ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          </button>
-          <div className="grid grid-cols-2 gap-2 mb-2">
-            {scoring === "binary" ? (
-              <>
-                <StatCell label={t("train_hit")} value={`${totals.hits}/${totals.total}`} pctVal={totals.hitRate} />
-                <StatCell label={t("train_ratio")} value={totals.ratio} />
-                <StatCell label={t("train_streak_hit")} value={`${totals.streakHit}`} />
-                <StatCell label={t("train_streak_miss")} value={`${totals.streakMiss}`} />
-              </>
-            ) : (
-              <>
-                <StatCell label={t("train_sum")} value={`${totals.sum}/${totals.total * 5}`} />
-                <StatCell label={t("train_avg")} value={totals.avgText} />
-              </>
-            )}
+        {players.length >= 2 && (
+          <div className="mt-3 rounded-lg border-2 p-3 bg-white" style={{ borderColor: PINE }}>
+            <div className="text-xs font-bold uppercase tracking-wide opacity-60 mb-2">{t("total")}</div>
+            <div className="grid grid-cols-2 gap-2">
+              {renderCells(totals)}
+            </div>
           </div>
-          {scoring === "five" && (
-            <div className="mb-2">
-              <div className="text-[10px] uppercase opacity-60 mb-1">{t("train_distribution")}</div>
-              <div className="flex gap-1 flex-wrap">
-                {totals.distribution.map((cnt, v) => (
-                  <div key={v} className="flex items-center gap-1 text-[10px] font-bold" style={{ opacity: cnt ? 1 : 0.35 }}>
-                    <span className="w-4 h-4 rounded-sm inline-flex items-center justify-center text-white" style={{ backgroundColor: SCALE_COLORS[v] }}>{v}</span>
-                    <span>×{cnt}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          {expandedStats.__total && (
-            <div>
-              <div className="text-[10px] uppercase tracking-wide opacity-60 mb-1">{t("train_sequence")}</div>
-              <ThrowStrip actions={actions} scale={scoring} />
-            </div>
-          )}
-        </div>
+        )}
         {renderBottomBar()}
       </div>
     );

@@ -2,8 +2,13 @@
 
 import { pct } from "./stats";
 
-const isBinaryHit = (a) => a?.value === 1 || a?.success === true;
-const actionValue = (a) => (typeof a?.value === "number" ? a.value : a?.success ? 1 : 0);
+export const actionValue = (a) => (typeof a?.value === "number" ? a.value : a?.success ? 1 : 0);
+
+// §13.1: 0 — неуспех, 1–5 — успех; binary — только 1.
+export function successOf(action, scale = "binary") {
+  const value = actionValue(action);
+  return scale === "five" ? value > 0 : value === 1;
+}
 
 export function formatAvg(n, lang = "ru") {
   if (n == null || Number.isNaN(n)) return "—";
@@ -11,11 +16,11 @@ export function formatAvg(n, lang = "ru") {
   return lang === "en" ? s : s.replace(".", ",");
 }
 
-export function formatRatio(hits, misses, lang = "ru") {
-  const total = hits + misses;
+export function formatRatio(successes, fails, lang = "ru") {
+  const total = successes + fails;
   if (total === 0) return "—";
-  if (misses === 0) return "∞";
-  const s = (hits / misses).toFixed(1);
+  if (fails === 0) return "∞";
+  const s = (successes / fails).toFixed(1);
   return lang === "en" ? s : s.replace(".", ",");
 }
 
@@ -38,50 +43,41 @@ export function calcStreaks(actions, predicate) {
   return { hit: bestTrue, miss: bestFalse };
 }
 
-export function calcTrainingPlayerStats(actions, playerId, scale = "binary", lang = "ru") {
-  const acts = (actions || []).filter((a) => a.playerId === playerId);
+// Единый расчёт для обеих систем: успех, коэффициент меткости, серии.
+function computeStats(acts, scale, lang) {
   const total = acts.length;
-  if (scale === "five") {
-    const sum = acts.reduce((s, a) => s + (Number(a.value) || 0), 0);
-    const avg = total ? sum / total : null;
-    const distribution = [0, 1, 2, 3, 4, 5].map((v) => acts.filter((a) => Number(a.value) === v).length);
-    return { total, sum, avg, avgText: formatAvg(avg, lang), distribution };
-  }
-  const hits = acts.filter(isBinaryHit).length;
-  const misses = total - hits;
-  const streaks = calcStreaks(acts, isBinaryHit);
-  return {
+  const successes = acts.filter((a) => successOf(a, scale)).length;
+  const fails = total - successes;
+  const streaks = calcStreaks(acts, (a) => successOf(a, scale));
+  const stats = {
     total,
-    hits,
-    misses,
-    hitRate: pct(hits, total),
-    ratio: formatRatio(hits, misses, lang),
+    successes,
+    fails,
+    // псевдонимы для binary-кода и старых тестов
+    hits: successes,
+    misses: fails,
+    hitRate: pct(successes, total),
+    ratio: formatRatio(successes, fails, lang),
     streakHit: streaks.hit,
     streakMiss: streaks.miss,
   };
+  if (scale === "five") {
+    const sum = acts.reduce((s, a) => s + (Number(a.value) || 0), 0);
+    stats.sum = sum;
+    stats.maxSum = total * 5;
+    stats.avg = total ? sum / total : null;
+    stats.avgText = formatAvg(stats.avg, lang);
+  }
+  return stats;
+}
+
+export function calcTrainingPlayerStats(actions, playerId, scale = "binary", lang = "ru") {
+  const acts = (actions || []).filter((a) => a.playerId === playerId);
+  return computeStats(acts, scale, lang);
 }
 
 export function calcTrainingTotals(actions, scale = "binary", lang = "ru") {
-  const acts = actions || [];
-  const total = acts.length;
-  if (scale === "five") {
-    const sum = acts.reduce((s, a) => s + (Number(a.value) || 0), 0);
-    const avg = total ? sum / total : null;
-    const distribution = [0, 1, 2, 3, 4, 5].map((v) => acts.filter((a) => Number(a.value) === v).length);
-    return { total, sum, avg, avgText: formatAvg(avg, lang), distribution };
-  }
-  const hits = acts.filter(isBinaryHit).length;
-  const misses = total - hits;
-  const streaks = calcStreaks(acts, isBinaryHit);
-  return {
-    total,
-    hits,
-    misses,
-    hitRate: pct(hits, total),
-    ratio: formatRatio(hits, misses, lang),
-    streakHit: streaks.hit,
-    streakMiss: streaks.miss,
-  };
+  return computeStats(actions || [], scale, lang);
 }
 
 export function normalizeTrainingRecord(rec) {
@@ -106,6 +102,7 @@ export function normalizeTrainingRecord(rec) {
       };
     });
     const scale = rec.scale || (actions.some((a) => a.value > 1) ? "five" : "binary");
+    const type = rec.type || null;
     const { finalSuccesses, finalFails, totalScore, success, team1Name, team2Name, team1Players, team2Players, throws, gameScores, finalTeam1Score, finalTeam2Score, format, event, ...rest } = rec;
     return {
       ...rest,
@@ -119,6 +116,7 @@ export function normalizeTrainingRecord(rec) {
       title: rec.title || rec.description || rec.event || "",
       description: rec.description ?? "",
       exerciseId: rec.exerciseId ?? null,
+      type,
       scale,
       players,
       actions,
@@ -158,6 +156,7 @@ export function normalizeTrainingRecord(rec) {
     title: rec.title || rec.description || rec.event || "",
     description: rec.description ?? "",
     exerciseId: rec.exerciseId ?? null,
+    type: rec.type || null,
     scale,
     players,
     actions,

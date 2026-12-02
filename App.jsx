@@ -5,9 +5,9 @@ import { App as CapApp } from "@capacitor/app";
 
 import { FORMATS, PAPER, INK, PINE, BRONZE, BAD, BORDER } from "./constants";
 import { emptyDraft } from "./utils/match";
-import { loadCurrentMatch, saveCurrentMatch, loadHistory, saveHistory, loadTrainingHistory, saveTrainingHistory, loadTrainingCurrent, saveTrainingCurrent } from "./services/storage";
+import { loadCurrentMatch, saveCurrentMatch, loadHistory, saveHistory, loadTrainingHistory, saveTrainingHistory, loadTrainingCurrent, saveTrainingCurrent, loadExercises } from "./services/storage";
 import { shareRecord, buildTrainingShareText } from "./services/share";
-import { addMatchToHistory, addRecordToHistory, exportTrainingRecord, readTrainingFile } from "./services/backup";
+import { addMatchToHistory, addRecordToHistory, exportTrainingRecord } from "./services/backup";
 import { LangProvider, useLang } from "./i18n/LangContext";
 import { initialNavState, navReducer, NAV, currentScreen } from "./utils/nav";
 
@@ -16,6 +16,7 @@ import StatsPanel from "./components/StatsPanel";
 import HistoryPanel from "./components/HistoryPanel";
 import TrainingHistoryCard from "./components/TrainingHistoryCard";
 import LangSwitcher from "./components/LangSwitcher";
+import BackupControls from "./components/BackupControls";
 import ConfirmPanel from "./components/ui/ConfirmPanel";
 import ModeChooser from "./components/ModeChooser";
 import SetupScreen from "./screens/SetupScreen";
@@ -217,6 +218,13 @@ function AppInner() {
     saveHistory(nextHistory);
   };
 
+  // Импорт одной тренировки из общего блока копии (§13.7).
+  const importTrainingRecord = (record) => {
+    const next = addRecordToHistory(record, trainHistory);
+    setTrainHistory(next);
+    saveTrainingHistory(next);
+  };
+
   // Сохранение результата тренировки в отдельную историю тренировок (TrainingRecord, §5).
   const saveTrainingToHistory = (record) => {
     // TrainingRecord НЕ маскируется под Match: нет команд, счёта, thrown с geim/type/team.
@@ -270,8 +278,8 @@ function AppInner() {
 
   if (screen.name === "modePick") {
     return (
-      <div style={{ backgroundColor: PAPER, minHeight: "100vh", color: INK }} className="flex items-center justify-center p-4">
-        <div className="w-full max-w-sm space-y-3">
+      <div style={{ backgroundColor: PAPER, minHeight: "100vh", color: INK }} className="flex justify-center p-4">
+        <div className="w-full max-w-sm space-y-3 py-4">
           <div className="flex justify-center mb-2">
             <LangSwitcher />
           </div>
@@ -301,6 +309,16 @@ function AppInner() {
               dispatchNav({ type: "PUSH", screen: NAV.matchSetup });
             }
           }} />
+          <div className="pt-2">
+            <BackupControls
+              history={history}
+              trainingHistory={trainHistory}
+              exercises={loadExercises()}
+              onImportMatch={importMatchRecord}
+              onImportTraining={importTrainingRecord}
+              onRestoreFull={() => window.location.reload()}
+            />
+          </div>
         </div>
       </div>
     );
@@ -355,19 +373,6 @@ function AppInner() {
       const res = await exportTrainingRecord(rec);
       if (!res.ok) alert(t("export_error"));
     };
-    const onImportTrainingFile = async (e) => {
-      const file = e.target.files && e.target.files[0];
-      e.target.value = "";
-      if (!file) return;
-      const res = await readTrainingFile(file);
-      if (!res.ok) { alert(t(res.errorCode || "import_error_read")); return; }
-      if (confirm(t("import_confirm_training", { title: res.record.title || res.record.description || "" }))) {
-        const next = addRecordToHistory(res.record, trainHistory);
-        setTrainHistory(next);
-        saveTrainingHistory(next);
-        alert(t("training_added"));
-      }
-    };
     return (
       <div style={{ backgroundColor: PAPER, minHeight: "100vh", color: INK }} className="pb-8">
         <div className="max-w-md mx-auto px-4 pt-5">
@@ -378,13 +383,6 @@ function AppInner() {
           </div>
           {isTrain ? (
             <div className="space-y-3">
-              <div className="rounded-lg border-2 p-3 bg-white" style={{ borderColor: BORDER }}>
-                <div className="text-xs font-bold uppercase tracking-wide mb-2 opacity-70">{t("import_training_title")}</div>
-                <label className="w-full flex items-center justify-center gap-1.5 py-2 rounded-md font-bold text-xs border-2 cursor-pointer" style={{ borderColor: PINE, color: PINE }}>
-                  {t("import_training_btn")}
-                  <input type="file" accept="application/json,.json" className="hidden" onChange={onImportTrainingFile} />
-                </label>
-              </div>
               {items.length === 0 ? (
                 <div className="text-sm opacity-60 text-center py-8">{t("train_history_empty")}</div>
               ) : (
@@ -410,7 +408,7 @@ function AppInner() {
               </ConfirmPanel>
             </div>
           ) : (
-            <HistoryPanel history={items} onShare={shareRecord} onDelete={deleteHistoryRecord} onImportMatch={importMatchRecord} />
+            <HistoryPanel history={items} onShare={shareRecord} onDelete={deleteHistoryRecord} />
           )}
         </div>
         <Footer />
@@ -429,7 +427,6 @@ function AppInner() {
         startMatch={startMatch}
         shareRecord={shareRecord}
         deleteHistoryRecord={deleteHistoryRecord}
-        importMatchRecord={importMatchRecord}
         onHistoryBack={handleHistoryBack}
         onBack={() => dispatchNav({ type: "BACK" })}
       />
@@ -538,7 +535,7 @@ function AppInner() {
 
         {nav.matchTab === "stats" && <StatsPanel match={match} throws={throws} gameScores={gameScores} />}
 
-        {nav.matchTab === "history" && <HistoryPanel history={history} onShare={shareRecord} onDelete={deleteHistoryRecord} onImportMatch={importMatchRecord} />}
+        {nav.matchTab === "history" && <HistoryPanel history={history} onShare={shareRecord} onDelete={deleteHistoryRecord} />}
       </div>
 
       <Footer />

@@ -1,3 +1,4 @@
+import React from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { pct } from "../utils/stats";
 import { useLang } from "../i18n/LangContext";

@@ -1,3 +1,4 @@
+import React from "react";
 import { LANGS, LANG_LABELS } from "../i18n/dictionary";
 import { useLang } from "../i18n/LangContext";
 import { BORDER, PINE, INK } from "../constants";

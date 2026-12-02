@@ -1,12 +1,11 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import { Share2, FileDown, Trash2, ChevronDown, ChevronUp } from "lucide-react";
 import { FORMATS, BORDER, BAD } from "../constants";
 import { useLang } from "../i18n/LangContext";
 import { exportMatchRecord } from "../services/backup";
 import StatsPanel from "./StatsPanel";
-import BackupControls from "./BackupControls";
 
-export default function HistoryPanel({ history, onShare, onDelete, onImportMatch }) {
+export default function HistoryPanel({ history, onShare, onDelete }) {
   const { t } = useLang();
   const [expandedId, setExpandedId] = useState(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
@@ -189,7 +188,6 @@ export default function HistoryPanel({ history, onShare, onDelete, onImportMatch
           })}
         </div>
       )}
-      <BackupControls onImportMatch={onImportMatch} />
     </div>
   );
 }

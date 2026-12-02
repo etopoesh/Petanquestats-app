@@ -1,3 +1,4 @@
+import React from "react";
 import { ChevronLeft } from "lucide-react";
 import { INK } from "../../constants";
 import { useLang } from "../../i18n/LangContext";

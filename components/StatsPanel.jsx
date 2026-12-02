@@ -1,3 +1,4 @@
+import React from "react";
 import { FORMATS, PINE, BRONZE } from "../constants";
 import { useLang } from "../i18n/LangContext";
 import StatsBlock from "./StatsBlock";

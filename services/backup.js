@@ -8,7 +8,7 @@
 import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
-import { loadCurrentMatch, saveCurrentMatch, loadHistory, saveHistory, loadTrainingHistory, saveTrainingHistory, loadExercises, saveExercises } from "./storage";
+import { loadCurrentMatch, saveCurrentMatch, loadHistory, saveHistory, loadTrainingHistory, saveTrainingHistory, loadExercises, saveExercises, saveLastBackupAt } from "./storage";
 
 const BACKUP_VERSION = 2;
 
@@ -84,7 +84,9 @@ export async function exportBackup() {
     exercises: loadExercises() || [],
   };
   const name = `petanque-backup-${todayStamp()}.json`;
-  return writeAndShare(name, JSON.stringify(payload, null, 2), "Petanque Stats — backup");
+  const result = await writeAndShare(name, JSON.stringify(payload, null, 2), "Petanque Stats — backup");
+  if (result.ok) saveLastBackupAt(payload.exportedAt);
+  return result;
 }
 
 export async function readBackupFile(file) {
@@ -92,6 +94,18 @@ export async function readBackupFile(file) {
   if (!res.ok) return res;
   if (!("history" in res.data)) return { ok: false, errorCode: "import_error_not_backup" };
   return { ok: true, data: res.data };
+}
+
+// §13.7: один выбор файла — тип определяется по kind (full/match/training).
+export async function readAnyBackupFile(file) {
+  const res = await readJsonFile(file);
+  if (!res.ok) return res;
+  const data = res.data;
+  if (data.kind === "training" && data.training) return { ok: true, kind: "training", record: data.training };
+  if (data.kind === "match" && data.match) return { ok: true, kind: "match", record: data.match };
+  if ("history" in data) return { ok: true, kind: "full", data };
+  if (data.throws && data.team1Players) return { ok: true, kind: "match", record: data };
+  return { ok: false, errorCode: "import_error_not_backup" };
 }
 
 export function applyBackup(data) {
