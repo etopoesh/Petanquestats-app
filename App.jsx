@@ -401,6 +401,7 @@ function AppInner() {
               <ConfirmPanel
                 isOpen={deleteTrainingConfirmId != null}
                 title={t("confirm_delete_training")}
+                confirmLabel={t("delete_btn")}
                 onConfirm={confirmDeleteTraining}
                 onCancel={() => setDeleteTrainingConfirmId(null)}
               >

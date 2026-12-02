@@ -449,12 +449,13 @@ export default function TrainingScreen({
           </button>
         )}
 
-        <ConfirmPanel isOpen={confirmDeleteExerciseId != null} title={t("confirm_delete_exercise")} onConfirm={() => deleteExercise(confirmDeleteExerciseId)} onCancel={() => setConfirmDeleteExerciseId(null)}>
+        <ConfirmPanel isOpen={confirmDeleteExerciseId != null} title={t("confirm_delete_exercise")} confirmLabel={t("delete_btn")} onConfirm={() => deleteExercise(confirmDeleteExerciseId)} onCancel={() => setConfirmDeleteExerciseId(null)}>
           {null}
         </ConfirmPanel>
         <ConfirmPanel
           isOpen={!!confirmReplaceExercise}
           title={t("confirm_replace_exercise")}
+          confirmLabel={t("replace_btn")}
           onConfirm={() => saveExerciseNew(confirmReplaceExercise)}
           onCancel={() => setConfirmReplaceExercise(false)}
         >
@@ -668,10 +669,10 @@ export default function TrainingScreen({
 
       {renderBottomBar()}
 
-      <ConfirmPanel isOpen={confirmEnd} title={t("confirm_end_train")} onConfirm={saveTraining} onCancel={cancelEnd}>
+      <ConfirmPanel isOpen={confirmEnd} title={t("confirm_end_train")} confirmLabel={t("yes_end")} onConfirm={saveTraining} onCancel={cancelEnd}>
         {total} {t("hist_total_throws").toLowerCase()}
       </ConfirmPanel>
-      <ConfirmPanel isOpen={confirmReset} title={t("confirm_reset_training")} onConfirm={resetTraining} onCancel={() => { setConfirmReset(false); setRunning(true); }}>
+      <ConfirmPanel isOpen={confirmReset} title={t("confirm_reset_training")} confirmLabel={t("yes_erase")} onConfirm={resetTraining} onCancel={() => { setConfirmReset(false); setRunning(true); }}>
         {null}
       </ConfirmPanel>
     </div>
