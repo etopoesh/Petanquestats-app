@@ -5,6 +5,7 @@ import { useLang } from "../i18n/LangContext";
 import { athleteCountKey } from "../i18n/dictionary";
 import ThrowStrip from "./ui/ThrowStrip";
 import StatCell from "./StatCell";
+import TrainingBinaryViz from "./TrainingBinaryViz";
 import { calcTrainingPlayerStats, calcTrainingTotals } from "../utils/trainingStats";
 
 const fmtDate = (d) => {
@@ -105,8 +106,14 @@ export default function TrainingHistoryCard({ record, onShare, onDelete, onExpor
                 <div className="grid grid-cols-2 gap-2 mb-2">
                   {renderCells(s)}
                 </div>
-                <div className="text-[10px] uppercase tracking-wide opacity-60 mb-1">{t("train_sequence")}</div>
-                <ThrowStrip actions={pActions} scale={scale} />
+                {scale === "binary" ? (
+                  <TrainingBinaryViz actions={pActions} />
+                ) : (
+                  <>
+                    <div className="text-[10px] uppercase tracking-wide opacity-60 mb-1">{t("train_sequence")}</div>
+                    <ThrowStrip actions={pActions} scale={scale} />
+                  </>
+                )}
               </div>
             );
           })}

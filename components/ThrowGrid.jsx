@@ -1,6 +1,6 @@
 import React from "react";
 import { GOOD, BAD, YELLOW, CARD, BORDER } from "../constants";
-import { startScoreFor, zoneFor } from "../utils/stats";
+import { startScoreFor, stageForScore } from "../utils/stats";
 import { useLang } from "../i18n/LangContext";
 
 // Сетка бросков: колонка = один бросок в хронологическом порядке.
@@ -34,10 +34,9 @@ export default function ThrowGrid({ throws, allThrows, gameScores, expectedBalls
           if (finishedGeims.has(g) && expectedBalls && geimThrows.length < expectedBalls) {
             geimThrows = [...geimThrows, ...Array(expectedBalls - geimThrows.length).fill(null)];
           }
-          const firstOfGeim = allThrows.find((tw) => tw.geim === g);
-          const stage = firstOfGeim ? zoneFor(firstOfGeim.distance) : null;
-          const stageLabel = stage ? t(stage.shortKey || stage.labelKey) : "—";
           const score = startScoreFor(g, gameScores);
+          const stage = stageForScore(score.team1, score.team2);
+          const stageLabel = stage ? t(stage.shortKey || stage.labelKey) : "—";
           return (
             <div key={g} className="flex flex-col items-center shrink-0">
               <div className="text-[9px] font-bold text-center leading-tight mb-0.5 whitespace-nowrap">

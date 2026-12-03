@@ -2,7 +2,7 @@
 // принимает массив бросков, отдаёт проценты. Этот файл можно будет скопировать
 // на сайт/сервер друга без переписывания.
 
-import { DIST_ZONES } from "../constants";
+import { STAGES } from "../constants";
 
 export function pct(n, d) {
   if (!d) return "—";
@@ -61,25 +61,34 @@ export function sumStats(list) {
   );
 }
 
-export function zoneFor(dist) {
-  if (dist === null || dist === undefined || dist === "") return null;
-  const d = parseFloat(String(dist).replace(",", "."));
-  if (Number.isNaN(d)) return null;
-  return DIST_ZONES.find((z) => z.test(d)) || null;
+export function stageForScore(team1Score, team2Score) {
+  const s1 = Number(team1Score) || 0;
+  const s2 = Number(team2Score) || 0;
+  return STAGES.find((z) => z.test(s1, s2)) || STAGES[0];
 }
 
-export function calcDistanceZones(throws, teamTag) {
+export function stageForGeim(geim, gameScores) {
+  const s = startScoreFor(geim, gameScores);
+  return stageForScore(s.team1, s.team2);
+}
+
+// Backward-compat name; now score-based. Accepts (team1Score, team2Score).
+export function zoneFor(team1Score, team2Score) {
+  return stageForScore(team1Score, team2Score);
+}
+
+export function calcDistanceZones(throws, teamTag, gameScores) {
   const out = { point: {}, tir: {} };
-  DIST_ZONES.forEach((z) => {
+  STAGES.forEach((z) => {
     out.point[z.key] = { total: 0, success: 0 };
     out.tir[z.key] = { total: 0, success: 0 };
   });
   throws
     .filter((t) => t.team === teamTag)
     .forEach((t) => {
-      const z = zoneFor(t.distance);
+      const z = stageForGeim(t.geim, gameScores);
       if (!z || (t.type !== "point" && t.type !== "tir")) return;
-      if (t.type === "tir" && t.tirAuBut) return; // отдельная категория, сюда не мешаем
+      if (t.type === "tir" && t.tirAuBut) return;
       const bucket = out[t.type][z.key];
       bucket.total++;
       const ok = t.type === "point" ? t.result === "success" : t.result === "hit" || t.result === "carreau";

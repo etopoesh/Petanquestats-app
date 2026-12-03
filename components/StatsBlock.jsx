@@ -11,7 +11,7 @@ export default function StatsBlock({ title, players, throws, gameScores, teamTag
   const [gridMode, setGridMode] = useState(null); // null | 'team' | <playerName>
   const teamRows = players.map((p) => ({ name: p, s: calcPlayerStats(throws, p) }));
   const total = sumStats(teamRows.map((r) => r.s));
-  const zones = calcDistanceZones(throws, teamTag);
+  const zones = calcDistanceZones(throws, teamTag, gameScores);
   const teamThrows = throws.filter((tw) => tw.team === teamTag);
   const teamExpected = ballsPerPlayer ? ballsPerPlayer * players.length : null;
 

@@ -42,13 +42,16 @@ export const EXERCISE_TYPES = [
   { key: "tactic", labelKey: "train_type_tactic" },
 ];
 
-// Этапы партии для отображения статистики (§12.3). Метры в данных не меняются.
-// Границы: [0,7) начало, [7,10) середина, [10,+∞) завершение.
-export const DIST_ZONES = [
-  { key: "start", labelKey: "stage_start_label", hintKey: "stage_start_hint", shortKey: "stage_start_short", test: (d) => d < 7 },
-  { key: "middle", labelKey: "stage_middle_label", hintKey: "stage_middle_hint", shortKey: "stage_middle_short", test: (d) => d >= 7 && d < 10 },
-  { key: "finish", labelKey: "stage_finish_label", hintKey: "stage_finish_hint", shortKey: "stage_finish_short", test: (d) => d >= 10 },
+// Этапы партии (по счёту на начало гэйма).
+// Начало: ни одна команда не набрала 7. Середина: одна набрала 7, но никто не набрал 10. Завершение: одна набрала 10+.
+export const STAGES = [
+  { key: "start", labelKey: "stage_start_label", hintKey: "stage_start_hint", shortKey: "stage_start_short", test: (s1, s2) => Math.max(s1, s2) < 7 },
+  { key: "middle", labelKey: "stage_middle_label", hintKey: "stage_middle_hint", shortKey: "stage_middle_short", test: (s1, s2) => Math.max(s1, s2) >= 7 && Math.max(s1, s2) < 10 },
+  { key: "finish", labelKey: "stage_finish_label", hintKey: "stage_finish_hint", shortKey: "stage_finish_short", test: (s1, s2) => Math.max(s1, s2) >= 10 },
 ];
+
+// Backward-compat alias (old name used by distance zones).
+export const DIST_ZONES = STAGES;
 
 // Цвета шкалы 0–5 (§3.5): градиент от BAD к GOOD через палитру приложения.
 export const SCALE_COLORS = {
