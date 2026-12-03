@@ -2,8 +2,9 @@
 // Когда появится сервер друга: меняется ТОЛЬКО этот файл (localStorage.* на fetch(...)),
 // весь остальной код приложения обращается сюда, а не к localStorage напрямую.
 
-import { CUR_KEY, HIST_KEY, TRAIN_HIST_KEY, TRAIN_CUR_KEY, EXERCISES_KEY, LAST_BACKUP_KEY } from "../constants";
+import { CUR_KEY, HIST_KEY, TRAIN_HIST_KEY, TRAIN_CUR_KEY, EXERCISES_KEY, TEST_HIST_KEY, TEST_CUR_KEY, LAST_BACKUP_KEY } from "../constants";
 import { normalizeTrainingRecord } from "../utils/trainingStats";
+import { normalizeTestRecord } from "../utils/testStats";
 
 export function loadCurrentMatch() {
   try {
@@ -113,6 +114,53 @@ export function saveExercises(exercises) {
     return true;
   } catch (e) {
     console.error("saveExercises failed", e);
+    return false;
+  }
+}
+
+export function loadTestHistory() {
+  try {
+    const raw = localStorage.getItem(TEST_HIST_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const normalized = parsed.map(normalizeTestRecord);
+    try { localStorage.setItem(TEST_HIST_KEY, JSON.stringify(normalized)); } catch {}
+    return normalized;
+  } catch (e) {
+    console.error("loadTestHistory failed", e);
+    return [];
+  }
+}
+
+export function saveTestHistory(history) {
+  try {
+    localStorage.setItem(TEST_HIST_KEY, JSON.stringify(history || []));
+    return true;
+  } catch (e) {
+    console.error("saveTestHistory failed", e);
+    return false;
+  }
+}
+
+export function loadTestCurrent() {
+  try {
+    const raw = localStorage.getItem(TEST_CUR_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (e) {
+    console.error("loadTestCurrent failed", e);
+    return null;
+  }
+}
+
+export function saveTestCurrent(cur) {
+  try {
+    if (!cur) localStorage.removeItem(TEST_CUR_KEY);
+    else localStorage.setItem(TEST_CUR_KEY, JSON.stringify(cur));
+    return true;
+  } catch (e) {
+    console.error("saveTestCurrent failed", e);
     return false;
   }
 }

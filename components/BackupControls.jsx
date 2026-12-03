@@ -19,8 +19,10 @@ export default function BackupControls({
   history = [],
   trainingHistory = [],
   exercises = [],
+  testHistory = [],
   onImportMatch,
   onImportTraining,
+  onImportTest,
   onRestoreFull,
 }) {
   const { t } = useLang();
@@ -69,6 +71,11 @@ export default function BackupControls({
     if (res.kind === "training") {
       if (onImportTraining) onImportTraining(res.record);
       setStatus({ type: "ok", text: t("training_added") });
+      return;
+    }
+    if (res.kind === "test") {
+      if (onImportTest) onImportTest(res.record);
+      setStatus({ type: "ok", text: t("test_added") });
     }
   };
 
@@ -107,7 +114,7 @@ export default function BackupControls({
       </div>
 
       <div className="mt-2 text-[11px] opacity-70">
-        {t("backup_status", { m: history.length, t: trainingHistory.length, e: exercises.length })}
+        {t("backup_status", { m: history.length, tr: trainingHistory.length, e: exercises.length, te: testHistory.length })}
         {" · "}
         {lastBackup ? t("backup_last", { date: fmtDate(lastBackup) }) : t("backup_never")}
       </div>
@@ -116,8 +123,9 @@ export default function BackupControls({
         isOpen={pendingFull != null}
         title={pendingFull ? t("backup_confirm_full", {
           m: pendingFull.history?.length ?? 0,
-          t: pendingFull.trainingHistory?.length ?? 0,
+          tr: pendingFull.trainingHistory?.length ?? 0,
           e: pendingFull.exercises?.length ?? 0,
+          te: pendingFull.testHistory?.length ?? 0,
         }) : ""}
         confirmLabel={t("replace_btn")}
         cancelLabel={t("cancel")}

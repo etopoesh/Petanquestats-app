@@ -38,12 +38,7 @@ export default function LogScreen({
 
   return (
     <>
-      <div className="flex items-start justify-between mb-3">
-        <div />
-        <button onClick={onBack} className="flex items-center gap-1 text-xs font-semibold opacity-70" style={{ color: INK }}>
-          <ChevronLeft size={14} /> {t("back")}
-        </button>
-      </div>
+
 
       <div className="rounded-lg border-2 p-3 mb-3 bg-white" style={{ borderColor: BORDER }}>
         <div className="grid grid-cols-3 gap-2 items-end">

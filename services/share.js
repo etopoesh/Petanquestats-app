@@ -6,6 +6,7 @@ import { EXERCISE_TYPES, FORMATS } from "../constants";
 import { pct, calcPlayerStats, sumStats } from "../utils/stats";
 import { translate, LANG_KEY, DEFAULT_LANG } from "../i18n/dictionary";
 import { calcTrainingPlayerStats, calcTrainingTotals } from "../utils/trainingStats";
+import { calcTestStats } from "../utils/testStats";
 
 function currentLang() {
   try {
@@ -113,6 +114,24 @@ export function buildTrainingShareText(record) {
     .join("\n");
   if (playerLines) text += playerLines + "\n";
   if (players.length >= 2) text += `${t("total")}: ${trainingStatLine("", totals, scale, t).replace(/^: /, "")}\n`;
+  return text.trim();
+}
+
+export function buildTestShareText(record) {
+  const lang = currentLang();
+  const t = (key, vars) => translate(lang, key, vars);
+  const stats = calcTestStats(record.throws || []);
+  let text = `${t("test")}: ${record.title || t("test_default_title")}`;
+  const date = fmtDate(record.date);
+  if (date) text += ` · ${date}`;
+  text += "\n";
+  const lines = (record.athletes || []).map((a, i) => {
+    const s = stats.results.find((r) => r.athleteId === a.id) || { throws: 0, total: 0, hits: 0, tens: 0, threes: 0, hitPercent: "—", tensPercent: "—" };
+    const name = a.name || t("train_default_athlete", { n: i + 1 });
+    return `${name}: ${s.totalText} · ${t("test_hits")} ${s.hits} ${t("test_of")} ${s.throws} (${s.hitPercent}) · ${t("test_tens")} ${s.tens} ${t("test_of")} ${s.throws} (${s.tensPercent}) · ${t("test_threes")} ${s.threes}`;
+  });
+  if (lines.length) text += lines.join("\n") + "\n";
+  if ((record.athletes || []).length >= 2) text += `${t("total")}: ${stats.totalText}\n`;
   return text.trim();
 }
 

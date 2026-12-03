@@ -5,9 +5,9 @@ import { App as CapApp } from "@capacitor/app";
 
 import { FORMATS, PAPER, INK, PINE, BRONZE, BAD, BORDER } from "./constants";
 import { emptyDraft } from "./utils/match";
-import { loadCurrentMatch, saveCurrentMatch, loadHistory, saveHistory, loadTrainingHistory, saveTrainingHistory, loadTrainingCurrent, saveTrainingCurrent, loadExercises } from "./services/storage";
-import { shareRecord, buildTrainingShareText } from "./services/share";
-import { addMatchToHistory, addRecordToHistory, exportTrainingRecord } from "./services/backup";
+import { loadCurrentMatch, saveCurrentMatch, loadHistory, saveHistory, loadTrainingHistory, saveTrainingHistory, loadTrainingCurrent, saveTrainingCurrent, loadExercises, loadTestHistory, saveTestHistory, loadTestCurrent, saveTestCurrent } from "./services/storage";
+import { shareRecord, buildTrainingShareText, buildTestShareText } from "./services/share";
+import { addMatchToHistory, addRecordToHistory, exportTrainingRecord, exportTestRecord } from "./services/backup";
 import { LangProvider, useLang } from "./i18n/LangContext";
 import { initialNavState, navReducer, NAV, currentScreen } from "./utils/nav";
 
@@ -15,13 +15,16 @@ import Footer from "./components/Footer";
 import StatsPanel from "./components/StatsPanel";
 import HistoryPanel from "./components/HistoryPanel";
 import TrainingHistoryCard from "./components/TrainingHistoryCard";
+import TestHistoryCard from "./components/TestHistoryCard";
 import LangSwitcher from "./components/LangSwitcher";
 import BackupControls from "./components/BackupControls";
 import ConfirmPanel from "./components/ui/ConfirmPanel";
+import BackButton from "./components/ui/BackButton";
 import ModeChooser from "./components/ModeChooser";
 import SetupScreen from "./screens/SetupScreen";
 import LogScreen from "./screens/LogScreen";
 import TrainingScreen from "./screens/TrainingScreen";
+import TestScreen from "./screens/TestScreen";
 
 function AppInner() {
   const { t } = useLang();
@@ -31,6 +34,7 @@ function AppInner() {
   const [gameScores, setGameScores] = useState([]);
   const [history, setHistory] = useState([]);
   const [trainHistory, setTrainHistory] = useState([]);
+  const [testHistory, setTestHistory] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [draft, setDraft] = useState(emptyDraft());
   const [selTeam, setSelTeam] = useState(null);
@@ -79,6 +83,7 @@ function AppInner() {
     }
     setHistory(loadHistory());
     setTrainHistory(loadTrainingHistory());
+    setTestHistory(loadTestHistory());
     setLoaded(true);
   }, []);
 
@@ -225,6 +230,12 @@ function AppInner() {
     saveTrainingHistory(next);
   };
 
+  const importTestRecord = (record) => {
+    const next = addRecordToHistory(record, testHistory);
+    setTestHistory(next);
+    saveTestHistory(next);
+  };
+
   // Сохранение результата тренировки в отдельную историю тренировок (TrainingRecord, §5).
   const saveTrainingToHistory = (record) => {
     // TrainingRecord НЕ маскируется под Match: нет команд, счёта, thrown с geim/type/team.
@@ -233,6 +244,14 @@ function AppInner() {
     saveTrainingHistory(nextTrainHistory);
     dispatchNav({ type: "RESET_TO", screen: NAV.modePick });
     dispatchNav({ type: "PUSH", screen: NAV.history("trainings") });
+  };
+
+  const saveTestToHistory = (record) => {
+    const next = addRecordToHistory(record, testHistory);
+    setTestHistory(next);
+    saveTestHistory(next);
+    dispatchNav({ type: "RESET_TO", screen: NAV.modePick });
+    dispatchNav({ type: "PUSH", screen: NAV.history("tests") });
   };
 
   // Открыть историю определённого типа (партии или тренировки).
@@ -273,61 +292,64 @@ function AppInner() {
   }
 
   const trainingCurrent = loadTrainingCurrent();
+  const testCurrent = loadTestCurrent();
   const hasContinueMatch = !!(match && match.format);
-  const hasContinueTraining = !!(trainingCurrent && (trainingCurrent.title || trainingCurrent.description || (trainingCurrent.actions && trainingCurrent.actions.length > 0) || (trainingCurrent.players && trainingCurrent.players.length > 0)));
+  const hasContinueTraining = !!(trainingCurrent && (
+    (trainingCurrent.actions && trainingCurrent.actions.length > 0) ||
+    trainingCurrent.startedAt ||
+    trainingCurrent.running ||
+    (typeof trainingCurrent.title === "string" && trainingCurrent.title.trim()) ||
+    (typeof trainingCurrent.description === "string" && trainingCurrent.description.trim()) ||
+    (Array.isArray(trainingCurrent.players) && trainingCurrent.players.some((p) => (typeof p === "string" ? p.trim() : (p?.name || "").trim())))
+  ));
+  const hasContinueTest = !!(testCurrent && (Array.isArray(testCurrent.throws) && testCurrent.throws.length > 0 || testCurrent.startedAt));
 
   if (screen.name === "modePick") {
     return (
-      <div style={{ backgroundColor: PAPER, minHeight: "100vh", color: INK }} className="flex justify-center p-4">
-        <div className="w-full max-w-sm space-y-3 py-4">
-          <div className="flex justify-center mb-2">
-            <LangSwitcher />
-          </div>
-          {hasContinueMatch && (
-            <button
-              onClick={() => dispatchNav({ type: "PUSH", screen: NAV.matchLive })}
-              className="w-full py-3 rounded-md font-bold text-sm border-2 bg-white"
-              style={{ borderColor: PINE, color: PINE }}
-            >
-              {t("continue_match")}
-            </button>
-          )}
-          {hasContinueTraining && (
-            <button
-              onClick={() => { setTrainPhase("train"); dispatchNav({ type: "PUSH", screen: NAV.trainLive }); }}
-              className="w-full py-3 rounded-md font-bold text-sm border-2 bg-white"
-              style={{ borderColor: PINE, color: PINE }}
-            >
-              {t("continue_training")}
-            </button>
-          )}
-          <ModeChooser onPick={(m) => {
-            if (m === "train") {
-              setTrainPhase("describe");
-              dispatchNav({ type: "PUSH", screen: NAV.trainSetup });
-            } else {
-              dispatchNav({ type: "PUSH", screen: NAV.matchSetup });
-            }
-          }} />
-          <div className="pt-2">
-            <BackupControls
-              history={history}
-              trainingHistory={trainHistory}
-              exercises={loadExercises()}
-              onImportMatch={importMatchRecord}
-              onImportTraining={importTrainingRecord}
-              onRestoreFull={() => window.location.reload()}
+      <div style={{ backgroundColor: PAPER, minHeight: "100vh", color: INK }} className="flex flex-col p-4">
+        <div className="flex justify-center pt-2 pb-4">
+          <LangSwitcher />
+        </div>
+        <div className="flex-1 flex items-center justify-center">
+          <div className="w-full max-w-sm space-y-3">
+            <ModeChooser
+              inProgress={{ match: hasContinueMatch, train: hasContinueTraining, test: hasContinueTest }}
+              onPick={(m) => {
+                if (m === "train") {
+                  if (hasContinueTraining) { setTrainPhase("train"); dispatchNav({ type: "PUSH", screen: NAV.trainLive }); }
+                  else { setTrainPhase("describe"); dispatchNav({ type: "PUSH", screen: NAV.trainSetup }); }
+                } else if (m === "test") {
+                  if (hasContinueTest) dispatchNav({ type: "PUSH", screen: NAV.testLive });
+                  else dispatchNav({ type: "PUSH", screen: NAV.testSetup });
+                } else {
+                  if (hasContinueMatch) dispatchNav({ type: "PUSH", screen: NAV.matchLive });
+                  else dispatchNav({ type: "PUSH", screen: NAV.matchSetup });
+                }
+              }}
             />
+            <div className="pt-2">
+              <BackupControls
+                history={history}
+                trainingHistory={trainHistory}
+                exercises={loadExercises()}
+                testHistory={testHistory}
+                onImportMatch={importMatchRecord}
+                onImportTraining={importTrainingRecord}
+                onImportTest={importTestRecord}
+                onRestoreFull={() => window.location.reload()}
+              />
+            </div>
           </div>
         </div>
+        <Footer />
       </div>
     );
   }
 
   if (screen.name === "trainSetup" || screen.name === "trainLive") {
     return (
-      <div style={{ backgroundColor: PAPER, minHeight: "100vh", color: INK }} className="pb-24">
-        <div className="max-w-md mx-auto px-4 pt-5">
+      <div style={{ backgroundColor: PAPER, minHeight: "100vh", color: INK }} className="flex flex-col">
+        <div className="flex-1 max-w-md mx-auto w-full px-4 pt-5 pb-24">
           <TrainingScreen
             onSaved={saveTrainingToHistory}
             onExitToModes={() => dispatchNav({ type: "BACK" })}
@@ -348,6 +370,24 @@ function AppInner() {
     );
   }
 
+  if (screen.name === "testList" || screen.name === "testSetup" || screen.name === "testLive" || screen.name === "testResult") {
+    return (
+      <div style={{ backgroundColor: PAPER, minHeight: "100vh", color: INK }} className="flex flex-col">
+        <div className="flex-1 max-w-md mx-auto w-full px-4 pt-5 pb-8">
+          <TestScreen
+            screen={screen.name}
+            onExit={() => dispatchNav({ type: "BACK" })}
+            onOpenHistory={() => openHistory("tests")}
+            onNavigate={(name) => dispatchNav({ type: "REPLACE", screen: NAV[name] })}
+            onSaved={saveTestToHistory}
+            historyLength={testHistory.length}
+          />
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
   const shareTraining = (record) => {
     const text = buildTrainingShareText(record);
     if (navigator.share) {
@@ -359,9 +399,22 @@ function AppInner() {
     }
   };
 
+  const shareTest = (record) => {
+    const text = buildTestShareText(record);
+    if (navigator.share) {
+      navigator.share({ title: t("share_title"), text }).catch(() => {});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(() => alert(t("share_copied"))).catch(() => alert(text));
+    } else {
+      alert(text);
+    }
+  };
+
   if (screen.name === "history") {
-    const isTrain = screen.kind === "trainings";
-    const items = isTrain ? trainHistory : history;
+    const kind = screen.kind;
+    const isTrain = kind === "trainings";
+    const isTest = kind === "tests";
+    const items = isTrain ? trainHistory : isTest ? testHistory : history;
     const onDeleteTraining = (id) => setDeleteTrainingConfirmId(id);
     const confirmDeleteTraining = () => {
       const next = trainHistory.filter((r) => r.id !== deleteTrainingConfirmId);
@@ -373,10 +426,22 @@ function AppInner() {
       const res = await exportTrainingRecord(rec);
       if (!res.ok) alert(t("export_error"));
     };
+    const onDeleteTest = (id) => setDeleteTrainingConfirmId(`test:${id}`);
+    const confirmDeleteTest = () => {
+      const id = String(deleteTrainingConfirmId).replace(/^test:/, "");
+      const next = testHistory.filter((r) => String(r.id) !== id);
+      setTestHistory(next);
+      saveTestHistory(next);
+      setDeleteTrainingConfirmId(null);
+    };
+    const onExportTest = async (rec) => {
+      const res = await exportTestRecord(rec);
+      if (!res.ok) alert(t("export_error"));
+    };
     return (
-      <div style={{ backgroundColor: PAPER, minHeight: "100vh", color: INK }} className="pb-8">
-        <div className="max-w-md mx-auto px-4 pt-5">
-          <div className="flex items-center justify-between mb-3">
+      <div style={{ backgroundColor: PAPER, minHeight: "100vh", color: INK }} className="flex flex-col">
+        <div className="flex-1 max-w-md mx-auto w-full px-4 pt-5 pb-8">
+          <div className="flex items-center justify-end mb-3">
             <button onClick={handleHistoryBack} className="flex items-center gap-1 text-xs font-semibold opacity-70" style={{ color: INK }}>
               <ChevronLeft size={14} /> {t("back")}
             </button>
@@ -399,10 +464,37 @@ function AppInner() {
                 ))
               )}
               <ConfirmPanel
-                isOpen={deleteTrainingConfirmId != null}
+                isOpen={deleteTrainingConfirmId != null && !String(deleteTrainingConfirmId).startsWith("test:")}
                 title={t("confirm_delete_training")}
                 confirmLabel={t("delete_btn")}
                 onConfirm={confirmDeleteTraining}
+                onCancel={() => setDeleteTrainingConfirmId(null)}
+              >
+                {null}
+              </ConfirmPanel>
+            </div>
+          ) : isTest ? (
+            <div className="space-y-3">
+              {items.length === 0 ? (
+                <div className="text-sm opacity-60 text-center py-8">{t("test_history_empty")}</div>
+              ) : (
+                items.map((rec) => (
+                  <TestHistoryCard
+                    key={rec.id}
+                    record={rec}
+                    onShare={shareTest}
+                    onDelete={onDeleteTest}
+                    onExport={onExportTest}
+                    expanded={expandedTrainingId}
+                    setExpanded={(id) => setExpandedTrainingId(expandedTrainingId === id ? null : id)}
+                  />
+                ))
+              )}
+              <ConfirmPanel
+                isOpen={deleteTrainingConfirmId != null && String(deleteTrainingConfirmId).startsWith("test:")}
+                title={t("confirm_delete_test")}
+                confirmLabel={t("delete_btn")}
+                onConfirm={confirmDeleteTest}
                 onCancel={() => setDeleteTrainingConfirmId(null)}
               >
                 {null}
@@ -443,9 +535,9 @@ function AppInner() {
   const teamPlayers = rawTeamPlayers.filter((p) => ballsUsed(p) < cfg.balls);
 
   return (
-    <div style={{ backgroundColor: PAPER, minHeight: "100vh", color: INK }} className="pb-24">
-      <div className="max-w-md mx-auto px-4 pt-5">
-        <div className="flex items-baseline justify-between mb-3">
+    <div style={{ backgroundColor: PAPER, minHeight: "100vh", color: INK }} className="flex flex-col">
+      <div className="flex-1 max-w-md mx-auto w-full px-4 pt-5 pb-24">
+        <div className="flex items-start justify-between mb-3">
           <div>
             <div className="text-[11px] tracking-[0.2em] uppercase" style={{ color: BRONZE }}>
               {t(cfg.labelKey)} {match.event ? `· ${match.event}` : ""}
@@ -454,10 +546,11 @@ function AppInner() {
               {team1Name} <span className="opacity-40 font-normal">{t("vs")}</span> {team2Name}
             </h1>
           </div>
-          <div className="flex items-center gap-2 shrink-0 ml-2">
+          <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
             <button onClick={() => setConfirmReset(true)} className="text-[11px] uppercase tracking-wide opacity-60 underline">
               {t("reset")}
             </button>
+            <BackButton onClick={() => dispatchNav({ type: "BACK" })} />
           </div>
         </div>
 

@@ -103,6 +103,17 @@ export default function TrainingScreen({
   useEffect(() => {
     if (!didLoadRef.current) return;
     const tmr = setTimeout(() => {
+      const hasMeaningful =
+        (actions && actions.length > 0) ||
+        startedAt ||
+        running ||
+        (title && title.trim()) ||
+        (description && description.trim()) ||
+        (Array.isArray(players) && players.some((p) => (typeof p === "string" ? p.trim() : (p?.name || "").trim())));
+      if (!hasMeaningful) {
+        saveTrainingCurrent(null);
+        return;
+      }
       saveTrainingCurrent({
         title, description, exerciseId, type: exerciseType, players, actions, secondsLeft, startedAt,
         currentIdx, scoring, phase, tab, running, distance,
@@ -186,6 +197,12 @@ export default function TrainingScreen({
     setCurrentIdx(0);
     setTab("train");
     setPhase("describe");
+    setTitle("");
+    setDescription("");
+    setExerciseId(null);
+    setExerciseType("");
+    setPlayers([{ id: nextId(), name: "" }]);
+    setScoring("binary");
     saveTrainingCurrent(null);
   };
 
@@ -270,12 +287,10 @@ export default function TrainingScreen({
     return (
       <div>
         <div className="flex items-center justify-between mb-1">
-          <div className="flex items-center gap-2">
-            <button onClick={onExitToModes} className="flex items-center gap-1 text-xs font-semibold opacity-70" style={{ color: INK }}>
-              <ChevronDown size={14} className="rotate-90" /> {t("back")}
-            </button>
-            <div className="text-[11px] tracking-[0.2em] uppercase" style={{ color: "#B07A3E" }}>{t("train_kicker")}</div>
-          </div>
+          <div className="text-[11px] tracking-[0.2em] uppercase" style={{ color: "#B07A3E" }}>{t("train_kicker")}</div>
+          <button onClick={onExitToModes} className="flex items-center gap-1 text-xs font-semibold opacity-70" style={{ color: INK }}>
+            <ChevronDown size={14} className="rotate-90" /> {t("back")}
+          </button>
         </div>
         <h1 className="text-2xl font-black mb-6" style={{ letterSpacing: "-0.02em" }}>{t("train_desc_title")}</h1>
 
@@ -557,16 +572,16 @@ export default function TrainingScreen({
   // live tab=train
   return (
     <div>
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
+      <div className="flex items-start justify-between mb-3">
+        <div className="text-[11px] tracking-[0.2em] uppercase pt-0.5" style={{ color: "#B07A3E" }}>{t("train_kicker")}</div>
+        <div className="flex flex-col items-end gap-1">
+          <button onClick={() => { setRunning(false); setConfirmReset(true); }} className="text-[11px] uppercase tracking-wide opacity-60 underline">
+            {t("reset")}
+          </button>
           <button onClick={onExitToModes} className="flex items-center gap-1 text-xs font-semibold opacity-70" style={{ color: INK }}>
             <ChevronDown size={14} className="rotate-90" /> {t("back")}
           </button>
-          <div className="text-[11px] tracking-[0.2em] uppercase" style={{ color: "#B07A3E" }}>{t("train_kicker")}</div>
         </div>
-        <button onClick={() => { setRunning(false); setConfirmReset(true); }} className="text-[11px] uppercase tracking-wide opacity-60 underline">
-          {t("reset")}
-        </button>
       </div>
 
       <div className="rounded-lg border-2 p-3 mb-4 bg-white" style={{ borderColor: BORDER }}>

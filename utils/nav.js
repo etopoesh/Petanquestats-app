@@ -6,6 +6,10 @@ export const NAV = {
   matchLive: { name: "matchLive" },
   trainSetup: { name: "trainSetup" },
   trainLive: { name: "trainLive" },
+  testList: { name: "testList" },
+  testSetup: { name: "testSetup" },
+  testLive: { name: "testLive" },
+  testResult: { name: "testResult" },
   history: (kind) => ({ name: "history", kind }),
 };
 
@@ -55,7 +59,7 @@ export function navReducer(state, action) {
         return { ...state, exitRequested: false, trainTab: "train" };
       }
       // From live modes primary tab back goes to modePick (state preserved outside)
-      if (cur.name === "matchLive" || cur.name === "trainLive") {
+      if (cur.name === "matchLive" || cur.name === "trainLive" || cur.name === "testLive") {
         return {
           ...state,
           exitRequested: false,

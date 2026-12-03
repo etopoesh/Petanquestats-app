@@ -16,7 +16,7 @@ export default function SetupScreen({ draft, setDraft, history, tab, setTab, sta
     return (
       <div style={{ backgroundColor: PAPER, minHeight: "100vh", color: INK }} className="flex flex-col">
         <div className="max-w-md mx-auto px-5 pt-8 flex-1 w-full">
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center justify-end mb-3">
             <button onClick={() => setTab("log")} className="flex items-center gap-1 text-xs font-semibold opacity-70">
               <ChevronLeft size={14} /> {t("back")}
             </button>
@@ -32,12 +32,10 @@ export default function SetupScreen({ draft, setDraft, history, tab, setTab, sta
     <div style={{ backgroundColor: PAPER, minHeight: "100vh", color: INK }} className="flex flex-col">
       <div className="max-w-md mx-auto px-5 pt-8 flex-1 w-full">
         <div className="flex items-center justify-between mb-1">
-          <div className="flex items-center gap-2">
-            {onBack && <BackButton onClick={onBack} />}
-            <div className="text-[11px] tracking-[0.2em] uppercase" style={{ color: BRONZE }}>
-              {t("setup_kicker")}
-            </div>
+          <div className="text-[11px] tracking-[0.2em] uppercase" style={{ color: BRONZE }}>
+            {t("setup_kicker")}
           </div>
+          {onBack && <BackButton onClick={onBack} />}
         </div>
         <h1 className="text-2xl font-black mb-6" style={{ letterSpacing: "-0.02em" }}>
           {t("setup_title")}

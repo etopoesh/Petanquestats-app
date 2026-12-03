@@ -5,7 +5,9 @@
   "main": "constants.js",
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "keywords": [],
   "author": "",
@@ -26,6 +28,10 @@
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^6.3.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.0"
+    "vite": "^8.4.0",
+    "vitest": "^3.2.7",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/jest-dom": "^6.9.1",
+    "jsdom": "^26.1.0"
   }
 }

@@ -8,7 +8,7 @@
 import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
-import { loadCurrentMatch, saveCurrentMatch, loadHistory, saveHistory, loadTrainingHistory, saveTrainingHistory, loadExercises, saveExercises, saveLastBackupAt } from "./storage";
+import { loadCurrentMatch, saveCurrentMatch, loadHistory, saveHistory, loadTrainingHistory, saveTrainingHistory, loadExercises, saveExercises, loadTestHistory, saveTestHistory, loadLastBackupAt, saveLastBackupAt } from "./storage";
 
 const BACKUP_VERSION = 2;
 
@@ -82,6 +82,7 @@ export async function exportBackup() {
     history: loadHistory() || [],
     trainingHistory: loadTrainingHistory() || [],
     exercises: loadExercises() || [],
+    testHistory: loadTestHistory() || [],
   };
   const name = `petanque-backup-${todayStamp()}.json`;
   const result = await writeAndShare(name, JSON.stringify(payload, null, 2), "Petanque Stats — backup");
@@ -102,6 +103,7 @@ export async function readAnyBackupFile(file) {
   if (!res.ok) return res;
   const data = res.data;
   if (data.kind === "training" && data.training) return { ok: true, kind: "training", record: data.training };
+  if (data.kind === "test" && data.test) return { ok: true, kind: "test", record: data.test };
   if (data.kind === "match" && data.match) return { ok: true, kind: "match", record: data.match };
   if ("history" in data) return { ok: true, kind: "full", data };
   if (data.throws && data.team1Players) return { ok: true, kind: "match", record: data };
@@ -118,6 +120,7 @@ export function applyBackup(data) {
     saveHistory(data.history || []);
     if (Array.isArray(data.trainingHistory)) saveTrainingHistory(data.trainingHistory);
     if (Array.isArray(data.exercises)) saveExercises(data.exercises);
+    if (Array.isArray(data.testHistory)) saveTestHistory(data.testHistory);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e };
@@ -150,6 +153,18 @@ export async function exportTrainingRecord(record) {
   return writeAndShare(name, JSON.stringify(payload, null, 2), "Petanque Stats — training");
 }
 
+export async function exportTestRecord(record) {
+  const payload = {
+    backupVersion: BACKUP_VERSION,
+    kind: "test",
+    exportedAt: new Date().toISOString(),
+    test: record,
+  };
+  const safeDate = (record.date || todayStamp()).replace(/[^0-9-]/g, "");
+  const name = `petanque-test-${safeDate}-${record.id}.json`;
+  return writeAndShare(name, JSON.stringify(payload, null, 2), "Petanque Stats — test");
+}
+
 export async function readMatchFile(file) {
   const res = await readJsonFile(file);
   if (!res.ok) return res;
@@ -167,6 +182,15 @@ export async function readTrainingFile(file) {
   if (data.kind === "match") return { ok: false, errorCode: "import_error_is_match" };
   const record = data.kind === "training" && data.training ? data.training : null;
   if (!record) return { ok: false, errorCode: "import_error_not_training" };
+  return { ok: true, record };
+}
+
+export async function readTestFile(file) {
+  const res = await readJsonFile(file);
+  if (!res.ok) return res;
+  const data = res.data;
+  const record = data.kind === "test" && data.test ? data.test : null;
+  if (!record) return { ok: false, errorCode: "import_error_not_test" };
   return { ok: true, record };
 }
 

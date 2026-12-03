@@ -27,7 +27,13 @@ export const HIST_KEY = "petanque_history_v2";
 export const TRAIN_HIST_KEY = "petanque_training_history_v2";
 export const TRAIN_CUR_KEY = "petanque_training_current_v1";
 export const EXERCISES_KEY = "petanque_exercises_v1";
+export const TEST_HIST_KEY = "petanque_test_history_v1";
+export const TEST_CUR_KEY = "petanque_test_current_v1";
 export const LAST_BACKUP_KEY = "petanque_last_backup_at";
+
+// Правила теста на тир (FIPJP «тir de précision», редакция 2020). Версию фиксируем —
+// если правила изменятся, старые результаты не пересчитываются.
+export const TEST_RULES = "fipjp-2020";
 
 // Типы упражнений (§13.4). Тип обязателен только при сохранении в библиотеку.
 export const EXERCISE_TYPES = [
